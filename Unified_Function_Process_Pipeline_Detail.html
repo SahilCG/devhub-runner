@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>DevHub | Function → Process → Pipeline</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Jost:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "on-tertiary-container": "#f8f7f5", "surface-dim": "#ddd9d6",
+                        "surface-container": "#f1edea", "on-secondary": "#ffffff",
+                        "on-surface": "#1c1c1a", "surface-bright": "#fcf9f6",
+                        "surface-variant": "#e5e2df", "tertiary-fixed": "#e3e2e0",
+                        "secondary-fixed": "#ffddaf", "primary-fixed": "#dee0ff",
+                        "surface-container-highest": "#e5e2df", "tertiary": "#585958",
+                        "surface": "#fcf9f6", "on-tertiary-fixed": "#1a1c1b",
+                        "primary-fixed-dim": "#bbc3ff", "on-background": "#1c1c1a",
+                        "on-secondary-fixed": "#281800", "surface-container-lowest": "#ffffff",
+                        "primary": "#4351a9", "outline-variant": "#c6c5d4",
+                        "on-primary": "#ffffff", "on-surface-variant": "#454652",
+                        "surface-container-low": "#f7f3f0",
+                        "on-primary-container": "#f8f6ff", "error": "#ba1a1a",
+                        "outline": "#767683", "surface-container-high": "#ebe7e4",
+                        "secondary": "#805600", "on-primary-fixed": "#000e5e",
+                        "on-tertiary-fixed-variant": "#464746",
+                        "secondary-container": "#ffb21d",
+                        "background": "#fcf9f6", "primary-container": "#5c6ac4",
+                        "on-tertiary": "#ffffff"
+                    },
+                    fontFamily: {
+                        "ui-label": ["Jost"], "h3": ["Playfair Display"], "body-md": ["Jost"],
+                        "badge": ["JetBrains Mono"], "body-lg": ["Jost"], "h2": ["Playfair Display"],
+                        "h1": ["Playfair Display"], "code-sm": ["JetBrains Mono"]
+                    },
+                    fontSize: {
+                        "ui-label": ["14px",{ lineHeight:"1.2",fontWeight:"500" }],
+                        "h3":       ["24px",{ lineHeight:"1.3",fontWeight:"500" }],
+                        "body-md":  ["16px",{ lineHeight:"1.5",fontWeight:"400" }],
+                        "badge":    ["11px",{ lineHeight:"1",letterSpacing:"0.05em",fontWeight:"600" }],
+                        "body-lg":  ["18px",{ lineHeight:"1.6",fontWeight:"400" }],
+                        "h2":       ["36px",{ lineHeight:"1.2",fontWeight:"500" }],
+                        "h1":       ["48px",{ lineHeight:"1.1",fontWeight:"600" }],
+                        "code-sm":  ["13px",{ lineHeight:"1.4",fontWeight:"400" }]
+                    },
+                    spacing: { lg:"48px", gutter:"24px", xl:"80px", md:"24px", sm:"12px", xs:"4px" }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ─── Background ─────────────────────────────────────── */
+        .mesh-bg { background-color:#fcf9f6; min-height:100vh; }
+        .mesh-bg::before {
+            content:""; position:fixed; inset:-50%; width:200%; height:200%;
+            background-image:
+                radial-gradient(at 0%   0%,   rgba(67,81,169,.15) 0px,transparent 50%),
+                radial-gradient(at 100% 0%,   rgba(128,86,0,.1)   0px,transparent 50%),
+                radial-gradient(at 100% 100%, rgba(67,81,169,.1)   0px,transparent 50%),
+                radial-gradient(at 0%   100%, rgba(128,86,0,.15)  0px,transparent 50%);
+            animation:bg-breathe 20s ease-in-out infinite alternate;
+            z-index:-2; pointer-events:none;
+        }
+        @keyframes bg-breathe {
+            0%  { transform:scale(1) rotate(0deg); }
+            100%{ transform:scale(1.1) rotate(3deg); }
+        }
+        .material-symbols-outlined {
+            font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;
+        }
+
+        /* ─── Function tiles ─────────────────────────────────── */
+        .interactive-tile {
+            transition:transform .6s cubic-bezier(.175,.885,.32,1.275),box-shadow .4s ease;
+            transform-style:preserve-3d; perspective:1000px; will-change:transform;
+        }
+        .tile-glare {
+            position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+            background:radial-gradient(circle at var(--mouse-x,50%) var(--mouse-y,50%),rgba(255,255,255,.4) 0%,transparent 80%);
+            opacity:0; transition:opacity .3s ease; z-index:10;
+        }
+        .interactive-tile:hover .tile-glare { opacity:1; }
+
+        /* ─── Stage: 3-column flex ───────────────────────────── */
+        #stage { display:flex; gap:28px; align-items:flex-start; }
+
+        /* Col 1 – Functions */
+        #col-functions { width:100%; transition:width .8s cubic-bezier(.23,1,.32,1); flex-shrink:0; }
+        #col-functions.is-sidebar { width:256px; }
+        .fn-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:18px; transition:grid-template-columns .8s cubic-bezier(.23,1,.32,1); }
+        .is-sidebar .fn-grid { grid-template-columns:1fr; }
+        .fn-item { transition:opacity .5s,transform .5s,filter .5s; }
+        .fn-item.inactive { opacity:.28; filter:grayscale(.7); transform:scale(.94); }
+        .fn-item.is-active { opacity:1; transform:scale(1.02); z-index:20; }
+        .is-sidebar .fn-item .tile-inner { display:flex; align-items:center; gap:12px; }
+        .is-sidebar .fn-item .tile-banner { width:56px; height:56px; flex-shrink:0; border-radius:14px; }
+        .is-sidebar .fn-item .tile-banner span { font-size:24px!important; }
+        .is-sidebar .fn-item .tile-body { padding:10px 8px 10px 0; }
+        .is-sidebar .fn-item .tile-body p { display:none; }
+        .is-sidebar .fn-item h3 { font-size:13px; line-height:1.2; }
+
+        /* Col 2 – Processes */
+        #col-processes {
+            flex:1; opacity:0; transform:translateX(60px);
+            pointer-events:none; display:none; min-width:0;
+            transition:opacity .7s cubic-bezier(.23,1,.32,1) .1s,
+                        transform .7s cubic-bezier(.23,1,.32,1) .1s;
+        }
+        #col-processes.visible { display:block; opacity:1; transform:translateX(0); pointer-events:auto; }
+        #col-processes.is-sidebar { width:260px; flex:none; flex-shrink:0; }
+        .proc-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+        #col-processes.is-sidebar .proc-grid { grid-template-columns:1fr; }
+        .proc-item { transition:opacity .5s,transform .5s,filter .5s; }
+        .proc-item.inactive { opacity:.28; filter:grayscale(.7); transform:scale(.94); }
+        .proc-item.is-active { opacity:1; transform:scale(1.02); z-index:20; }
+        #col-processes.is-sidebar .proc-item .proc-body { padding:14px; }
+        #col-processes.is-sidebar .proc-item .proc-icon { width:32px; height:32px; margin-bottom:8px; }
+        #col-processes.is-sidebar .proc-item h3 { font-size:13px; }
+        #col-processes.is-sidebar .proc-item p { display:none; }
+        #col-processes.is-sidebar .proc-cta,
+        #col-processes.is-sidebar .proc-compliance { display:none; }
+        .proc-card { transition:transform .4s cubic-bezier(.2,.8,.2,1),box-shadow .4s ease; position:relative; }
+        .proc-card:hover { transform:translateY(-5px) scale(1.015); box-shadow:0 20px 40px rgba(0,0,0,.08); }
+        .card-glare { position:absolute; inset:0; border-radius:inherit; background:linear-gradient(135deg,rgba(255,255,255,.4) 0%,rgba(255,255,255,0) 50%); opacity:0; transition:opacity .3s; pointer-events:none; }
+        .proc-card:hover .card-glare { opacity:1; }
+
+        /* Col 3 – Pipeline */
+        #col-pipeline {
+            flex:1; opacity:0; transform:translateX(60px);
+            pointer-events:none; display:none; min-width:0;
+            transition:opacity .7s cubic-bezier(.23,1,.32,1) .18s,
+                        transform .7s cubic-bezier(.23,1,.32,1) .18s;
+        }
+        #col-pipeline.visible { display:block; opacity:1; transform:translateX(0); pointer-events:auto; }
+        #col-pipeline.is-sidebar { width:280px; flex:none; flex-shrink:0; }
+        #col-pipeline.is-sidebar #projectGrid { grid-template-columns:1fr!important; }
+        #col-pipeline.is-sidebar .pipe-header-extras { display:none; }
+        #col-pipeline.is-sidebar .project-card .card-body-text { display:none; }
+        #col-pipeline.is-sidebar .project-card { min-height:0; }
+        .project-card { transition:transform .4s cubic-bezier(.4,0,.2,1),box-shadow .4s; }
+        .project-card:hover { transform:translateY(-6px); box-shadow:0 20px 40px rgba(0,0,0,.12); }
+        .project-card:hover .gradient-header { filter:brightness(1.1); }
+        .project-card.selected-card { box-shadow:0 0 0 2px #4351a9,0 12px 32px rgba(67,81,169,.25)!important; transform:translateY(-3px) scale(1.01)!important; }
+
+        /* Col 4 – Project Details */
+        #col-detail {
+            flex:1; opacity:0; transform:translateX(60px);
+            pointer-events:none; display:none; min-width:0;
+            transition:opacity .7s cubic-bezier(.23,1,.32,1) .22s,
+                        transform .7s cubic-bezier(.23,1,.32,1) .22s;
+        }
+        #col-detail.visible { display:block; opacity:1; transform:translateX(0); pointer-events:auto; }
+
+        /* ─── Terminal ──────────────────────────────────────────── */
+        #terminal-panel {
+            transition:max-height .6s cubic-bezier(.23,1,.32,1),opacity .5s ease;
+            overflow:hidden; max-height:0; opacity:0;
+        }
+        #terminal-panel.open { max-height:600px; opacity:1; }
+        #terminal-body {
+            height:340px; overflow-y:auto; background:#0d1117;
+            font-family:'JetBrains Mono',monospace; font-size:12.5px;
+            line-height:1.6; padding:16px 18px; border-radius:0 0 16px 16px;
+            scroll-behavior:smooth;
+        }
+        .term-line-status { color:#58a6ff; }
+        .term-line-stdout { color:#e6edf3; }
+        .term-line-stderr { color:#ff7b72; }
+        .term-line-error  { color:#ffa657; }
+        .term-line-exit-ok   { color:#3fb950; font-weight:600; }
+        .term-line-exit-fail { color:#ff7b72; font-weight:600; }
+        .term-cursor { display:inline-block; width:8px; height:14px; background:#58a6ff; animation:blink 1s step-end infinite; vertical-align:text-bottom; margin-left:2px; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+        .terminal-header { display:flex; align-items:center; justify-content:space-between; background:#161b22; border-radius:16px 16px 0 0; padding:10px 18px; border-bottom:1px solid #30363d; }
+        .term-dot { width:12px; height:12px; border-radius:50%; }
+
+        /* Run button states */
+        #run-btn { transition:all .3s ease; }
+        #run-btn.running { background:#1f2937!important; color:#58a6ff!important; border-color:#30363d!important; }
+        #run-btn.success { background:#0d2818!important; color:#3fb950!important; border-color:#238636!important; }
+        #run-btn.failed  { background:#2d1117!important; color:#ff7b72!important; border-color:#6e1c1c!important; }
+
+        /* Stagger in */
+        @keyframes slideInUp {
+            from { opacity:0; transform:translateY(18px); }
+            to   { opacity:1; transform:translateY(0); }
+        }
+        .stagger-in { animation:slideInUp .4s ease forwards; opacity:0; }
+
+        /* Hero */
+        #hero-header { transition:opacity .5s,max-height .6s,margin-bottom .5s; overflow:hidden; }
+
+        .filter-pill { transition:all .25s; }
+
+        /* ─── Stat chip ── */
+        .stat-chip { display:flex; align-items:center; gap:6px; padding:6px 12px; background:rgba(255,255,255,.6); border:1px solid rgba(0,0,0,.07); border-radius:999px; font-family:'JetBrains Mono',monospace; font-size:11px; }
+    </style>
+</head>
+
+<body class="mesh-bg font-body-md text-on-surface selection:bg-indigo-100">
+
+<!-- ── Top App Bar ── -->
+<header class="sticky top-0 w-full z-50 bg-white/75 backdrop-blur-md border-b border-gray-200/50 shadow-[0_2px_20px_rgba(0,0,0,0.05)]">
+    <div class="max-w-[1600px] mx-auto flex items-center justify-between px-8 py-4">
+        <div class="flex items-center gap-10">
+            <div class="text-xl font-bold tracking-tighter text-gray-900 font-h1 cursor-pointer" onclick="resetAll()">DevHub</div>
+            <nav class="hidden md:flex items-center gap-8">
+                <a class="text-primary font-ui-label text-ui-label relative after:absolute after:-bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1 after:h-1 after:bg-primary after:rounded-full" href="#">Automations</a>
+                <a class="text-gray-500 hover:text-gray-900 transition-colors font-ui-label text-ui-label" href="#">Dashboard</a>
+                <a class="text-gray-500 hover:text-gray-900 transition-colors font-ui-label text-ui-label" href="#">Analytics</a>
+            </nav>
+        </div>
+        <div class="flex items-center gap-3">
+            <!-- Breadcrumb -->
+            <div id="breadcrumb" class="hidden items-center gap-1 text-xs font-badge text-on-surface-variant mr-3">
+                <span id="bc-fn"   class="cursor-pointer hover:text-primary transition-colors"></span>
+                <span id="bc-a1"   class="hidden text-outline">›</span>
+                <span id="bc-proc" class="hidden cursor-pointer hover:text-primary transition-colors"></span>
+                <span id="bc-a2"   class="hidden text-outline">›</span>
+                <span id="bc-proj" class="hidden text-on-surface font-semibold"></span>
+            </div>
+            <button class="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low text-on-surface-variant font-ui-label text-ui-label hover:bg-surface-container transition-colors">
+                <span class="material-symbols-outlined text-[18px]">swap_horiz</span>
+                Role Switcher
+            </button>
+            <button class="p-2 hover:bg-gray-100/60 rounded-full transition-colors">
+                <span class="material-symbols-outlined text-[20px]">notifications</span>
+            </button>
+            <div class="w-9 h-9 rounded-full overflow-hidden bg-surface-container ring-2 ring-primary/20">
+                <img class="w-full h-full object-cover" alt="User"
+                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuCfPYNSmJRzfCSIBm-5iNnQzRQDNrVPek4_puyTtLT16x_QKie8pSM-U-FIpdiiB39xiDM7LcVGx5iYW3SvHv-AJ0Ru_eJqMGkeiTpQJe18Z9wZdgqunYZNUeFlO49rfGyVpo1OEp4j0Cw_KpHkuFjolseaCnEh2t9WdIpZthb0eOKeTwCYmY9lfNa65dZO0Cv8ETE7l5PCWvh04y-Z2ojh1ToVo9JBY-_06DXvQYIfXfSGg1mtMdxBmdSCnCHyc1hcVoqNm7Wfnk1E" />
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="max-w-[1600px] mx-auto px-8 py-xl mb-32">
+
+    <!-- Hero -->
+    <section id="hero-header" class="relative mb-lg rounded-2xl" style="max-height:400px;">
+        <img src="https://images.unsplash.com/photo-1684369175809-f9642140a1bd?q=80&w=942&auto=format&fit=crop"
+            alt="Hero" class="w-full h-[220px] object-cover rounded-2xl" />
+        <div class="absolute inset-0 rounded-2xl bg-gradient-to-t from-black/60 via-black/30 to-transparent flex flex-col justify-end px-10 pb-8">
+            <h1 class="font-h1 text-h1 text-white mb-1">Select a Business Function</h1>
+            <p class="font-body-lg text-white/80 max-w-xl">Choose a department to explore tailored automation workflows.</p>
+        </div>
+    </section>
+
+    <!-- ════ STAGE ════ -->
+    <div id="stage">
+
+        <!-- ══ COL 1: FUNCTIONS ══ -->
+        <div id="col-functions">
+            <div class="fn-grid" id="fn-list">
+                <!-- IT Operations -->
+                <div class="fn-item" onclick="selectFunction(this,'IT Operations')">
+                    <div class="interactive-tile bg-white rounded-[20px] shadow-[0_2px_20px_rgba(0,0,0,0.07)] overflow-hidden cursor-pointer h-full">
+                        <div class="tile-glare"></div>
+                        <div class="tile-inner">
+                            <div class="tile-banner h-32 bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center rounded-none">
+                                <span class="material-symbols-outlined text-indigo-600 text-[44px]">memory</span>
+                            </div>
+                            <div class="tile-body p-md">
+                                <h3 class="font-h3 text-h3 text-on-surface mb-xs">IT Operations</h3>
+                                <p class="text-on-surface-variant text-ui-label">Streamline ticket handling and server provisioning.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Finance -->
+                <div class="fn-item" onclick="selectFunction(this,'Finance')">
+                    <div class="interactive-tile bg-white rounded-[20px] shadow-[0_2px_20px_rgba(0,0,0,0.07)] overflow-hidden cursor-pointer h-full">
+                        <div class="tile-glare"></div>
+                        <div class="tile-inner">
+                            <div class="tile-banner h-32 bg-gradient-to-br from-emerald-50 to-teal-100 flex items-center justify-center rounded-none">
+                                <span class="material-symbols-outlined text-teal-600 text-[44px]">account_balance_wallet</span>
+                            </div>
+                            <div class="tile-body p-md">
+                                <h3 class="font-h3 text-h3 text-on-surface mb-xs">Finance</h3>
+                                <p class="text-on-surface-variant text-ui-label">Automate reconciliation and invoice processing flows.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- HR -->
+                <div class="fn-item" onclick="selectFunction(this,'Human Resources')">
+                    <div class="interactive-tile bg-white rounded-[20px] shadow-[0_2px_20px_rgba(0,0,0,0.07)] overflow-hidden cursor-pointer h-full">
+                        <div class="tile-glare"></div>
+                        <div class="tile-inner">
+                            <div class="tile-banner h-32 bg-gradient-to-br from-rose-50 to-pink-100 flex items-center justify-center rounded-none">
+                                <span class="material-symbols-outlined text-pink-600 text-[44px]">groups</span>
+                            </div>
+                            <div class="tile-body p-md">
+                                <h3 class="font-h3 text-h3 text-on-surface mb-xs">Human Resources</h3>
+                                <p class="text-on-surface-variant text-ui-label">Simplify onboarding and talent management systems.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Customer Success -->
+                <div class="fn-item" onclick="selectFunction(this,'Customer Success')">
+                    <div class="interactive-tile bg-white rounded-[20px] shadow-[0_2px_20px_rgba(0,0,0,0.07)] overflow-hidden cursor-pointer h-full">
+                        <div class="tile-glare"></div>
+                        <div class="tile-inner">
+                            <div class="tile-banner h-32 bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center rounded-none">
+                                <span class="material-symbols-outlined text-orange-600 text-[44px]">sentiment_satisfied</span>
+                            </div>
+                            <div class="tile-body p-md">
+                                <h3 class="font-h3 text-h3 text-on-surface mb-xs">Customer Success</h3>
+                                <p class="text-on-surface-variant text-ui-label">Enhance response times with intelligent routing.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Sales -->
+                <div class="fn-item" onclick="selectFunction(this,'Sales &amp; Marketing')">
+                    <div class="interactive-tile bg-white rounded-[20px] shadow-[0_2px_20px_rgba(0,0,0,0.07)] overflow-hidden cursor-pointer h-full">
+                        <div class="tile-glare"></div>
+                        <div class="tile-inner">
+                            <div class="tile-banner h-32 bg-gradient-to-br from-cyan-50 to-sky-100 flex items-center justify-center rounded-none">
+                                <span class="material-symbols-outlined text-sky-600 text-[44px]">campaign</span>
+                            </div>
+                            <div class="tile-body p-md">
+                                <h3 class="font-h3 text-h3 text-on-surface mb-xs">Sales &amp; Marketing</h3>
+                                <p class="text-on-surface-variant text-ui-label">Optimize lead generation and campaign tracking.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Security -->
+                <div class="fn-item" onclick="selectFunction(this,'Security')">
+                    <div class="interactive-tile bg-white rounded-[20px] shadow-[0_2px_20px_rgba(0,0,0,0.07)] overflow-hidden cursor-pointer h-full">
+                        <div class="tile-glare"></div>
+                        <div class="tile-inner">
+                            <div class="tile-banner h-32 bg-gradient-to-br from-red-50 to-rose-100 flex items-center justify-center rounded-none">
+                                <span class="material-symbols-outlined text-rose-700 text-[44px]">verified_user</span>
+                            </div>
+                            <div class="tile-body p-md">
+                                <h3 class="font-h3 text-h3 text-on-surface mb-xs">Security</h3>
+                                <p class="text-on-surface-variant text-ui-label">Monitor threats and automate incident response logs.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ COL 2: PROCESSES ══ -->
+        <div id="col-processes">
+            <div class="mb-lg space-y-3">
+                <button class="flex items-center gap-2 text-primary font-ui-label text-ui-label hover:gap-3 transition-all" onclick="backToFunctions()">
+                    <span class="material-symbols-outlined text-[18px]">arrow_back</span>Back to Functions
+                </button>
+                <span class="font-badge text-badge text-primary-container bg-primary-fixed px-3 py-1 rounded-full uppercase w-fit" id="proc-fn-label">Function</span>
+                <h2 class="font-h2 text-h2 text-on-surface">Select a Business Process</h2>
+                <p class="font-body-lg text-body-lg text-on-surface-variant max-w-xl">Deploy standardized automation workflows optimized for compliance and efficiency.</p>
+            </div>
+            <div class="proc-grid" id="proc-grid">
+                <!-- Record to Report -->
+                <div class="proc-item" onclick="selectProcess(this,'Record to Report')">
+                    <div class="proc-card bg-surface-container-lowest rounded-[20px] overflow-hidden cursor-pointer shadow-[0_2px_20px_rgba(0,0,0,0.07)] border border-dashed border-outline-variant hover:border-primary/40 transition-colors h-full">
+                        <div class="card-glare"></div>
+                        <div class="proc-body relative z-10 p-7">
+                            <div class="proc-icon w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-5">
+                                <span class="material-symbols-outlined text-[26px]">description</span>
+                            </div>
+                            <h3 class="font-h3 text-h3 mb-2">Record to Report</h3>
+                            <p class="font-body-md text-body-md text-on-surface-variant mb-5">Standardize financial data collection and report generation.</p>
+                            <span class="font-badge text-badge text-on-tertiary-fixed-variant bg-tertiary-fixed px-2 py-1 rounded">12 Workflows</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- Order-to-Cash -->
+                <div class="proc-item" onclick="selectProcess(this,'Order-to-Cash')">
+                    <div class="proc-card bg-surface-container-lowest rounded-[20px] overflow-hidden cursor-pointer shadow-[0_2px_20px_rgba(0,0,0,0.07)] border border-dashed border-outline-variant hover:border-primary/40 transition-colors h-full">
+                        <div class="card-glare"></div>
+                        <div class="proc-body relative z-10 p-7">
+                            <div class="proc-icon w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-5">
+                                <span class="material-symbols-outlined text-[26px]">payments</span>
+                            </div>
+                            <h3 class="font-h3 text-h3 mb-2">Order-to-Cash</h3>
+                            <p class="font-body-md text-body-md text-on-surface-variant mb-5">Streamline customer sales cycle from order to receipt.</p>
+                            <span class="font-badge text-badge text-on-tertiary-fixed-variant bg-tertiary-fixed px-2 py-1 rounded">8 Workflows</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- Procure-to-Pay -->
+                <div class="proc-item" onclick="selectProcess(this,'Procure-to-Pay')">
+                    <div class="proc-card bg-surface-container-lowest rounded-[20px] overflow-hidden cursor-pointer shadow-[0_2px_20px_rgba(0,0,0,0.07)] border border-dashed border-outline-variant hover:border-primary/40 transition-colors h-full">
+                        <div class="card-glare"></div>
+                        <div class="proc-body relative z-10 p-7">
+                            <div class="proc-icon w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-5">
+                                <span class="material-symbols-outlined text-[26px]">shopping_cart</span>
+                            </div>
+                            <h3 class="font-h3 text-h3 mb-2">Procure-to-Pay</h3>
+                            <p class="font-body-md text-body-md text-on-surface-variant mb-5">Integrate purchasing for seamless vendor management.</p>
+                            <span class="font-badge text-badge text-on-tertiary-fixed-variant bg-tertiary-fixed px-2 py-1 rounded">15 Workflows</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- Studio CTA -->
+                <div class="proc-item proc-cta">
+                    <div class="rounded-[20px] p-7 flex flex-col justify-between text-white h-full relative overflow-hidden" style="background:#5C6AC4;">
+                        <div class="absolute top-0 right-0 w-28 h-28 bg-white/10 rounded-full -mr-12 -mt-12 blur-3xl"></div>
+                        <div>
+                            <h3 class="font-h3 text-h3 mb-2">Need custom logic?</h3>
+                            <p class="font-body-md opacity-90 mb-5">Build bespoke automations using our drag-and-drop Process Studio.</p>
+                        </div>
+                        <button class="w-full py-3 bg-white text-primary font-ui-label rounded-xl flex items-center justify-center gap-2">
+                            Open Studio <span class="material-symbols-outlined text-[18px]">add</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <section class="proc-compliance mt-xl border-t border-gray-200 pt-xl">
+                <div class="bg-white/60 backdrop-blur-sm rounded-3xl p-7 flex flex-col md:flex-row items-center gap-8">
+                    <div class="flex-1">
+                        <h4 class="font-h3 text-h3 mb-2">Compliance &amp; Security</h4>
+                        <p class="text-on-surface-variant font-body-md">All processes adhere to enterprise standards with automated audit trails.</p>
+                    </div>
+                    <div class="flex gap-8 flex-shrink-0">
+                        <div class="flex items-center gap-2"><span class="material-symbols-outlined text-primary">verified</span><span class="font-ui-label font-bold">SOX Compliant</span></div>
+                        <div class="flex items-center gap-2"><span class="material-symbols-outlined text-primary">lock</span><span class="font-ui-label font-bold">E2E Encrypted</span></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ══ COL 3: PIPELINE ══ -->
+        <div id="col-pipeline">
+            <div class="mb-lg space-y-3">
+                <button class="flex items-center gap-2 text-primary font-ui-label text-ui-label hover:gap-3 transition-all" onclick="backToProcesses()">
+                    <span class="material-symbols-outlined text-[18px]">arrow_back</span>Back to Processes
+                </button>
+                <div class="flex items-end justify-between gap-4">
+                    <div class="space-y-2">
+                        <span class="font-badge text-badge text-primary-container bg-primary-fixed px-3 py-1 rounded-full uppercase" id="pipe-proc-label">Process</span>
+                        <h2 class="font-h2 text-h2 text-on-surface">Project Pipeline</h2>
+                    </div>
+                    <div class="text-right pipe-header-extras">
+                        <span class="font-h3 text-h3 text-primary" id="projectCount">6</span>
+                        <span class="font-body-md text-on-surface-variant ml-1">projects</span>
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-1 pipe-header-extras">
+                    <button onclick="filterProjects('all',this)"       class="filter-pill px-5 py-1.5 rounded-full font-badge text-xs bg-primary-container text-on-primary-container shadow-sm">ALL</button>
+                    <button onclick="filterProjects('Capgemini',this)" class="filter-pill px-5 py-1.5 rounded-full font-badge text-xs bg-surface-variant text-on-surface-variant shadow-sm">CAPGEMINI</button>
+                    <button onclick="filterProjects('JLP',this)"       class="filter-pill px-5 py-1.5 rounded-full font-badge text-xs bg-surface-variant text-on-surface-variant shadow-sm">JLP</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-md" id="projectGrid"></div>
+            <div class="mt-lg flex justify-center items-center gap-4">
+                <button onclick="prevPage()" class="w-10 h-10 flex items-center justify-center rounded-full border border-outline-variant text-gray-400 hover:bg-gray-100 transition-colors"><span class="material-symbols-outlined">chevron_left</span></button>
+                <span class="font-badge text-xs text-on-surface-variant">Page <span id="currentPage">1</span></span>
+                <button onclick="nextPage()" class="w-10 h-10 flex items-center justify-center rounded-full border border-outline-variant text-primary hover:bg-indigo-50 transition-colors"><span class="material-symbols-outlined">chevron_right</span></button>
+            </div>
+        </div>
+
+        <!-- ══ COL 4: PROJECT DETAIL + TERMINAL ══ -->
+        <div id="col-detail">
+            <div class="mb-lg">
+                <button class="flex items-center gap-2 text-primary font-ui-label text-ui-label hover:gap-3 transition-all" onclick="backToPipeline()">
+                    <span class="material-symbols-outlined text-[18px]">arrow_back</span>Back to Pipeline
+                </button>
+            </div>
+
+            <!-- Detail card -->
+            <div class="bg-white rounded-[24px] shadow-[0_4px_32px_rgba(0,0,0,0.08)] overflow-hidden mb-6">
+                <!-- Colour bar -->
+                <div id="detail-colorbar" class="h-2 w-full"></div>
+                <div class="p-8">
+                    <!-- Top row -->
+                    <div class="flex items-start justify-between gap-4 mb-6">
+                        <div>
+                            <div class="flex items-center gap-2 mb-3">
+                                <span id="detail-type-badge" class="px-2 py-1 rounded-sm font-badge text-[10px] uppercase"></span>
+                                <span id="detail-status-badge" class="flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+                                    <span id="detail-status-dot" class="w-2 h-2 rounded-full inline-block"></span>
+                                    <span id="detail-status-text"></span>
+                                </span>
+                            </div>
+                            <h2 id="detail-name" class="font-h2 text-h2 text-on-surface mb-1"></h2>
+                            <p id="detail-code" class="font-code-sm text-[13px] text-on-surface-variant"></p>
+                        </div>
+                        <!-- Run button -->
+                        <button id="run-btn"
+                            onclick="runProject()"
+                            class="flex items-center gap-2.5 px-6 py-3 bg-primary text-white font-ui-label text-ui-label rounded-2xl shadow-lg hover:bg-primary/90 transition-all whitespace-nowrap flex-shrink-0">
+                            <span id="run-icon" class="material-symbols-outlined text-[20px]">play_arrow</span>
+                            <span id="run-label">Run Code</span>
+                        </button>
+                    </div>
+
+                    <!-- Stats row -->
+                    <div class="flex flex-wrap gap-3 mb-6">
+                        <div class="stat-chip"><span class="material-symbols-outlined text-[15px] text-primary">code</span><span id="detail-lang">Python</span></div>
+                        <div class="stat-chip"><span class="material-symbols-outlined text-[15px] text-amber-500">commit</span><span id="detail-commit">—</span></div>
+                        <div class="stat-chip"><span class="material-symbols-outlined text-[15px] text-green-600">hub</span><a id="detail-gh-link" href="#" target="_blank" class="hover:underline text-primary">View on GitHub</a></div>
+                    </div>
+
+                    <!-- Description / commit message -->
+                    <p id="detail-desc" class="font-body-md text-body-md text-on-surface-variant bg-surface-container-low rounded-xl px-5 py-4 mb-6"></p>
+
+                    <!-- Entrypoint + args row -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="font-badge text-badge text-on-surface-variant uppercase block mb-2">Entry point</label>
+                            <input id="detail-entrypoint" type="text" placeholder="auto-detect (main.py / app.py…)"
+                                class="w-full bg-surface-container rounded-xl px-4 py-2.5 font-code-sm text-[13px] border border-outline-variant focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                        </div>
+                        <div>
+                            <label class="font-badge text-badge text-on-surface-variant uppercase block mb-2">CLI Args</label>
+                            <input id="detail-args" type="text" placeholder="e.g. --env prod --dry-run"
+                                class="w-full bg-surface-container rounded-xl px-4 py-2.5 font-code-sm text-[13px] border border-outline-variant focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ─── TERMINAL PANEL ─────────────────────────── -->
+            <div id="terminal-panel">
+                <div class="terminal-header">
+                    <div class="flex items-center gap-2">
+                        <span class="term-dot" style="background:#ff5f56"></span>
+                        <span class="term-dot" style="background:#ffbd2e"></span>
+                        <span class="term-dot" style="background:#27c93f"></span>
+                    </div>
+                    <span class="font-code-sm text-[12px] text-gray-500" id="term-title">terminal</span>
+                    <button onclick="clearTerminal()" class="text-gray-600 hover:text-gray-300 transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">delete_sweep</span>
+                    </button>
+                </div>
+                <div id="terminal-body">
+                    <span class="term-cursor"></span>
+                </div>
+            </div>
+
+            <!-- Runner config note -->
+            <div class="mt-4 bg-amber-50 border border-amber-200 rounded-xl px-5 py-3 flex gap-3 items-start">
+                <span class="material-symbols-outlined text-amber-500 text-[20px] mt-0.5">info</span>
+                <div>
+                    <p class="font-ui-label text-ui-label text-amber-800 font-semibold mb-0.5">Backend runner required</p>
+                    <p class="font-body-md text-[13px] text-amber-700">
+                        Set <code class="bg-amber-100 px-1 rounded font-code-sm">RUNNER_URL</code> in the script to your deployed
+                        <strong>devhub-runner</strong> service URL (Railway / Render).
+                        See the included <code class="bg-amber-100 px-1 rounded font-code-sm">README.md</code> for deploy instructions.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /stage -->
+</main>
+
+<!-- Mobile nav -->
+<nav class="fixed bottom-8 left-0 right-0 z-50 flex justify-center md:hidden">
+    <div class="bg-white/80 backdrop-blur-xl border border-white/20 rounded-full px-6 py-3 flex gap-2 shadow-lg">
+        <a class="bg-indigo-50 text-indigo-700 rounded-full flex-1 flex flex-col items-center py-2" href="#">
+            <span class="material-symbols-outlined">account_tree</span>
+            <span class="font-mono text-[10px] uppercase font-bold mt-1">Portal</span>
+        </a>
+        <a class="text-gray-400 flex-1 flex flex-col items-center py-2" href="#">
+            <span class="material-symbols-outlined">terminal</span>
+        </a>
+        <a class="text-gray-400 flex-1 flex flex-col items-center py-2" href="#">
+            <span class="material-symbols-outlined">person</span>
+        </a>
+    </div>
+</nav>
+
+<div class="fixed top-0 right-0 -z-10 w-[600px] h-[600px] bg-gradient-to-bl from-indigo-50/50 to-transparent rounded-full blur-3xl opacity-60"></div>
+<div class="fixed bottom-0 left-0 -z-10 w-[400px] h-[400px] bg-gradient-to-tr from-amber-50/40 to-transparent rounded-full blur-3xl opacity-50"></div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   CONFIG — set to your deployed devhub-runner URL
+══════════════════════════════════════════════════ */
+const RUNNER_URL = 'https://YOUR-DEVHUB-RUNNER.up.railway.app'; // ← change this
+
+/* ══════════════════════════════════════════════════
+   PROJECT DATA
+══════════════════════════════════════════════════ */
+const projects = [
+    { id:1, type:'Capgemini', name:'POS to ReSA Automation',    code:'SIP-1002-FIN', status:'Active',      statusColor:'#22c55e', images:['https://lh3.googleusercontent.com/aida-public/AB6AXuACL-5GfRaBf1j1j4aOY9BmhPOwS2IlHwk9uenFvDG5ncGlyyr16H17G87G3kMhoYRGs-osd_XVTtQl3FKujzRNyeKQSMfvRFgoqqHglPy0vyWHwONx22NAAasubHYtv49-jjrpFkGO6HSR5PBwh5BhZJkvWKAxFezljsZ0fSjStAJ8ff2awU2V42NzoFky2yjEvdf_RmfdmhxRqIIYd3IrL2YeBPyW44SM2uP7ldzGXU70XShxWnkA9YcWrW_c_iC-p1HINcZuIsWd'], customColor:'#0070AD', github:'octocat/Hello-World' },
+    { id:2, type:'JLP',       name:'ReSA Automation Bot',        code:'SIP-2041-MKT', status:'In Progress', statusColor:'#f59e0b', images:['https://lh3.googleusercontent.com/aida-public/AB6AXuCbnTYJexErNXIrZGRv0bK4lSBxgSJtUSZByukyJSd-Q11HPMFZ3smsxoFWkLh_e_ilJ2Av5jzBKQvudKCPRuqnJk7NMSt38DCZAAe3WjLcfoZZR5yJnjfP5ZPBO2MNk5K_IqDdvDCsovqFYTqSX91dvto0DmwLKa3Rh885R7zjiF02gme5XV8H60JzfmE8mrdotcsV_ZvbugMyJt1OLV8OVowUmgwIdj3iDeSt6OO_IRE9fioxPrLfBqvuem1ONMxRiN1swCdzO7Gu'], customColor:'#003B25', github:'tiangolo/fastapi' },
+    { id:3, type:'Capgemini', name:'Vendor Onboarding Bot',      code:'SIP-1055-SCM', status:'Active',      statusColor:'#22c55e', images:['https://lh3.googleusercontent.com/aida-public/AB6AXuBGDJ-WUb9tSqoLvWe7jN3FbOGAJDtZMukbqJmGYqXAvSdFHys1JLA8IF2dmogy45DgFYcV3aauleLsJzn1Qzoxlewd_BdwbAjEc5SEaoaJxt4M5kHOiSPehoKwCjXXE4Ta1BF8ttrf8fJJ_6pFzxOmxgPabJrVC4MOJX0mH89GGsKSziMkfo9e9f_vHwMPIKqlcgGCWY3GnMQjTnkzqSK764oDnL7wgj_E9Vuc6mIsA3o0zbrUdEB-KotwNcWGGTutBdvSzmNaD1mT'], customColor:'#0070AD', github:'psf/requests' },
+    { id:4, type:'JLP',       name:'Data Pipeline Scraper',      code:'SIP-2099-OPS', status:'Draft',       statusColor:'#9ca3af', images:[], meta:'Modified 2h ago',  customColor:'#003B25', github:'scrapy/scrapy' },
+    { id:5, type:'Capgemini', name:'Compliance Audit Automator', code:'SIP-1120-LGL', status:'Active',      statusColor:'#22c55e', images:['https://lh3.googleusercontent.com/aida-public/AB6AXuA8FvU_0w0jJR9_5uAOst-iA_yRmJKxnb5prYD0VD7Cp1t-EpXeseG6Jh9lpou0cUncml0ENRbb9gH6GMiqtQkxVskM56cdVhfhhpY0SyX_dtNzOVsPv3r-xRbOv0N03anLremgYm8EdDn8RNR23fQ997XVgx26U3LlcK94BZ1qnQzE4Fa6x9NK1w-__WXE3u4l2YTuM4eg9croWOf7A5Y53LWwN0b4G-i4H4rdBSP3t3pGw5tJLZStVXmGmMad5hKXm3LXb_1DekeF'], customColor:'#0070AD', github:'PyCQA/bandit' },
+    { id:6, type:'JLP',       name:'ML Prediction Engine v2',    code:'SIP-2301-RND', status:'Critical',    statusColor:'#ef4444', images:[], meta:'Action Required', metaColor:'text-red-500', customColor:'#003B25', github:'scikit-learn/scikit-learn' },
+];
+
+let currentCategory = 'all', currentPage = 1;
+const PAGE_SIZE = 6;
+let activeProject = null;
+let runnerEventSource = null;
+
+/* ══ Navigation helpers ══════════════════════════════════════ */
+function show(id)   { const el = document.getElementById(id); el.style.display='block'; setTimeout(()=>el.classList.add('visible'),10); }
+function hide(id)   { const el = document.getElementById(id); el.classList.remove('visible'); }
+function sidebar(id){ document.getElementById(id).classList.add('is-sidebar'); }
+function fullWidth(id){ document.getElementById(id).classList.remove('is-sidebar'); }
+
+/* ══ LEVEL 1: Functions ══════════════════════════════════════ */
+function selectFunction(el, name) {
+    document.querySelectorAll('.fn-item').forEach(i=>{ i.classList.add('inactive'); i.classList.remove('is-active'); });
+    el.classList.remove('inactive'); el.classList.add('is-active');
+    sidebar('col-functions');
+    collapseHero();
+    document.getElementById('proc-fn-label').textContent = name + ' Function';
+    show('col-processes'); fullWidth('col-processes');
+    hide('col-pipeline'); hide('col-detail');
+    document.querySelectorAll('.proc-item').forEach(i=>i.classList.remove('inactive','is-active'));
+    setBreadcrumb(name, null, null);
+    scrollTop();
+}
+
+/* ══ LEVEL 2: Processes ══════════════════════════════════════ */
+function selectProcess(el, name) {
+    document.querySelectorAll('.proc-item').forEach(i=>{ i.classList.add('inactive'); i.classList.remove('is-active'); });
+    el.classList.remove('inactive'); el.classList.add('is-active');
+    sidebar('col-processes');
+    document.getElementById('pipe-proc-label').textContent = name;
+    currentCategory = 'all'; currentPage = 1;
+    setFilterActive('all'); renderProjects();
+    show('col-pipeline'); fullWidth('col-pipeline');
+    hide('col-detail');
+    const fn = document.getElementById('proc-fn-label').textContent.replace(' Function','');
+    setBreadcrumb(fn, name, null);
+    scrollTop();
+}
+
+/* ══ LEVEL 3: Pipeline card click ═══════════════════════════ */
+function openProject(p) {
+    activeProject = p;
+    // Highlight selected card
+    document.querySelectorAll('.project-card').forEach(c=>c.classList.remove('selected-card'));
+    document.getElementById('pc-'+p.id)?.classList.add('selected-card');
+    sidebar('col-pipeline');
+    populateDetail(p);
+    show('col-detail');
+    const fn   = document.getElementById('proc-fn-label').textContent.replace(' Function','');
+    const proc = document.getElementById('pipe-proc-label').textContent;
+    setBreadcrumb(fn, proc, p.name);
+    scrollTop();
+}
+
+/* ══ Back navigation ═════════════════════════════════════════ */
+function backToFunctions() {
+    fullWidth('col-functions');
+    document.querySelectorAll('.fn-item').forEach(i=>i.classList.remove('inactive','is-active'));
+    hide('col-processes'); hide('col-pipeline'); hide('col-detail');
+    restoreHero(); hideBreadcrumb(); scrollTop();
+}
+function backToProcesses() {
+    fullWidth('col-processes');
+    document.querySelectorAll('.proc-item').forEach(i=>i.classList.remove('inactive','is-active'));
+    hide('col-pipeline'); hide('col-detail');
+    const fn = document.getElementById('proc-fn-label').textContent.replace(' Function','');
+    setBreadcrumb(fn, null, null); scrollTop();
+}
+function backToPipeline() {
+    fullWidth('col-pipeline');
+    document.querySelectorAll('.project-card').forEach(c=>c.classList.remove('selected-card'));
+    hide('col-detail'); closeTerminal();
+    const fn   = document.getElementById('proc-fn-label').textContent.replace(' Function','');
+    const proc = document.getElementById('pipe-proc-label').textContent;
+    setBreadcrumb(fn, proc, null); scrollTop();
+}
+function resetAll() { backToFunctions(); }
+
+/* ══ Hero ════════════════════════════════════════════════════ */
+function collapseHero() {
+    const h = document.getElementById('hero-header');
+    h.style.opacity='0'; h.style.maxHeight='0'; h.style.marginBottom='0';
+}
+function restoreHero() {
+    const h = document.getElementById('hero-header');
+    h.style.opacity='1'; h.style.maxHeight='400px'; h.style.marginBottom='';
+}
+
+/* ══ Breadcrumb ══════════════════════════════════════════════ */
+function setBreadcrumb(fn, proc, proj) {
+    const bc = document.getElementById('breadcrumb');
+    bc.classList.remove('hidden'); bc.classList.add('flex');
+    const bcFn = document.getElementById('bc-fn');
+    bcFn.textContent = fn; bcFn.onclick = backToFunctions;
+    const a1 = document.getElementById('bc-a1'), bcProc = document.getElementById('bc-proc');
+    const a2 = document.getElementById('bc-a2'), bcProj = document.getElementById('bc-proj');
+    if (proc) {
+        a1.classList.remove('hidden'); bcProc.classList.remove('hidden');
+        bcProc.textContent = proc; bcProc.onclick = backToProcesses;
+    } else { a1.classList.add('hidden'); bcProc.classList.add('hidden'); }
+    if (proj) {
+        a2.classList.remove('hidden'); bcProj.classList.remove('hidden');
+        bcProj.textContent = proj;
+    } else { a2.classList.add('hidden'); bcProj.classList.add('hidden'); }
+}
+function hideBreadcrumb() {
+    document.getElementById('breadcrumb').classList.add('hidden');
+    document.getElementById('breadcrumb').classList.remove('flex');
+}
+
+/* ══ Detail panel ════════════════════════════════════════════ */
+function populateDetail(p) {
+    document.getElementById('detail-colorbar').style.background = p.customColor || '#4351a9';
+    // type badge
+    const tb = document.getElementById('detail-type-badge');
+    tb.textContent = p.type;
+    tb.className = 'px-2 py-1 rounded-sm font-badge text-[10px] uppercase ' +
+        (p.type === 'Capgemini' ? 'bg-primary-fixed text-on-primary-fixed' : 'bg-secondary-fixed text-on-secondary-fixed');
+    document.getElementById('detail-status-dot').style.background = p.statusColor;
+    document.getElementById('detail-status-text').textContent = p.status;
+    document.getElementById('detail-name').textContent = p.name;
+    document.getElementById('detail-code').textContent = p.code;
+    document.getElementById('detail-lang').textContent = 'Python';
+    document.getElementById('detail-commit').textContent = 'fetching…';
+    document.getElementById('detail-desc').textContent = 'Loading repository details…';
+    document.getElementById('detail-entrypoint').value = '';
+    document.getElementById('detail-args').value = '';
+    // GH link
+    const ghLink = document.getElementById('detail-gh-link');
+    ghLink.href = `https://github.com/${p.github}`;
+    ghLink.textContent = p.github;
+    // Reset run button
+    resetRunBtn();
+    closeTerminal();
+    // Fetch real repo metadata
+    fetchRepoMeta(p.github);
+}
+
+async function fetchRepoMeta(repo) {
+    try {
+        const r = await fetch(`${RUNNER_URL}/repo?repo=${encodeURIComponent(repo)}`);
+        if (!r.ok) throw new Error('runner not reachable');
+        const d = await r.json();
+        document.getElementById('detail-lang').textContent = d.language || 'Python';
+        if (d.last_commit?.sha) {
+            document.getElementById('detail-commit').textContent = `${d.last_commit.sha} · ${d.last_commit.message}`;
+        }
+        document.getElementById('detail-desc').textContent =
+            d.description || d.last_commit?.message || 'No description available.';
+    } catch {
+        document.getElementById('detail-commit').textContent = 'configure RUNNER_URL to fetch';
+        document.getElementById('detail-desc').textContent =
+            `GitHub repo: ${activeProject?.github || '—'}. Set RUNNER_URL to enable metadata fetching.`;
+    }
+}
+
+/* ══ PIPELINE RENDER ═════════════════════════════════════════ */
+function getFiltered() {
+    return projects.filter(p => currentCategory === 'all' || p.type === currentCategory);
+}
+function renderProjects() {
+    const grid = document.getElementById('projectGrid');
+    const list = getFiltered();
+    document.getElementById('projectCount').textContent = list.length;
+    document.getElementById('currentPage').textContent = currentPage;
+    const page = list.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE);
+    grid.innerHTML = '';
+    page.forEach((p, i) => {
+        const card = document.createElement('div');
+        card.id = 'pc-' + p.id;
+        card.className = 'project-card bg-white rounded-xl shadow-[0_2px_20px_rgba(0,0,0,0.07)] overflow-hidden flex flex-col group cursor-pointer stagger-in';
+        card.style.animationDelay = `${i*75}ms`;
+        card.onclick = () => openProject(p);
+        const avatar = p.images.length
+            ? `<div class="flex -space-x-2">${p.images.map(s=>`<div class="w-6 h-6 rounded-full border-2 border-white bg-gray-200 overflow-hidden"><img class="w-full h-full object-cover" src="${s}"/></div>`).join('')}</div>`
+            : `<span class="text-xs font-badge ${p.metaColor||'text-gray-400'}">${p.meta||'Active'}</span>`;
+        card.innerHTML = `
+            <div class="h-2 w-full gradient-header transition-all" style="background:${p.customColor||'#4351a9'}"></div>
+            <div class="p-md flex flex-col flex-grow">
+                <div class="flex items-center justify-between mb-sm">
+                    <span class="px-2 py-1 rounded-sm font-badge text-[10px] uppercase ${p.type==='Capgemini'?'bg-primary-fixed text-on-primary-fixed':'bg-secondary-fixed text-on-secondary-fixed'}">${p.type}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full" style="background:${p.statusColor}"></span>
+                        <span class="text-xs text-on-surface-variant font-medium">${p.status}</span>
+                    </div>
+                </div>
+                <h3 class="font-h3 text-h3 mb-xs group-hover:text-primary transition-colors card-body-text">${p.name}</h3>
+                <p class="font-code-sm text-[13px] text-on-surface-variant mb-lg card-body-text">${p.code}</p>
+                <div class="flex items-center gap-1 mb-3 card-body-text">
+                    <span class="material-symbols-outlined text-[14px] text-gray-400">hub</span>
+                    <span class="text-[11px] font-badge text-gray-400">${p.github}</span>
+                </div>
+                <div class="mt-auto flex items-center justify-between border-t border-gray-50 pt-sm">
+                    ${avatar}
+                    <span class="material-symbols-outlined text-gray-300 group-hover:text-primary group-hover:translate-x-1 transition-all">arrow_forward</span>
+                </div>
+            </div>`;
+        grid.appendChild(card);
+    });
+}
+function filterProjects(cat, btn) { currentCategory=cat; currentPage=1; setFilterActive(cat); renderProjects(); }
+function setFilterActive(cat) {
+    document.querySelectorAll('.filter-pill').forEach(b=>{
+        const mine = b.textContent.trim().toLowerCase()===cat.toLowerCase() || (cat==='all'&&b.textContent.trim()==='ALL');
+        b.className = mine
+            ? 'filter-pill px-5 py-1.5 rounded-full font-badge text-xs bg-primary-container text-on-primary-container shadow-sm'
+            : 'filter-pill px-5 py-1.5 rounded-full font-badge text-xs bg-surface-variant text-on-surface-variant shadow-sm';
+    });
+}
+function nextPage() { currentPage++; renderProjects(); }
+function prevPage() { if(currentPage>1){ currentPage--; renderProjects(); } }
+
+/* ══ TERMINAL ════════════════════════════════════════════════ */
+function openTerminal() {
+    const p = document.getElementById('terminal-panel');
+    p.classList.add('open');
+}
+function closeTerminal() {
+    document.getElementById('terminal-panel').classList.remove('open');
+    clearTerminal();
+    if (runnerEventSource) { runnerEventSource.close(); runnerEventSource = null; }
+}
+function clearTerminal() {
+    document.getElementById('terminal-body').innerHTML = '<span class="term-cursor"></span>';
+}
+function termLog(text, cls) {
+    const body = document.getElementById('terminal-body');
+    const cursor = body.querySelector('.term-cursor');
+    const line = document.createElement('div');
+    line.className = cls;
+    // prefix style
+    if (cls === 'term-line-status') line.textContent = '› ' + text;
+    else if (cls === 'term-line-stderr') line.textContent = '✗ ' + text;
+    else line.textContent = text;
+    body.insertBefore(line, cursor);
+    body.scrollTop = body.scrollHeight;
+}
+
+/* ══ RUN CODE ════════════════════════════════════════════════ */
+function resetRunBtn() {
+    const btn = document.getElementById('run-btn');
+    btn.className = 'flex items-center gap-2.5 px-6 py-3 bg-primary text-white font-ui-label text-ui-label rounded-2xl shadow-lg hover:bg-primary/90 transition-all whitespace-nowrap flex-shrink-0';
+    document.getElementById('run-icon').textContent  = 'play_arrow';
+    document.getElementById('run-label').textContent = 'Run Code';
+    btn.disabled = false;
+}
+function setRunState(state) {
+    const btn = document.getElementById('run-btn');
+    const icon = document.getElementById('run-icon');
+    const label = document.getElementById('run-label');
+    btn.className = 'flex items-center gap-2.5 px-6 py-3 font-ui-label text-ui-label rounded-2xl shadow-lg transition-all whitespace-nowrap flex-shrink-0 border-2 ' + state;
+    if (state === 'running') { icon.textContent='sync'; label.textContent='Running…'; btn.disabled=true; }
+    else if (state === 'success') { icon.textContent='check_circle'; label.textContent='Success'; btn.disabled=false; }
+    else if (state === 'failed')  { icon.textContent='error'; label.textContent='Failed'; btn.disabled=false; }
+}
+
+async function runProject() {
+    if (!activeProject) return;
+
+    // Close any existing stream
+    if (runnerEventSource) { runnerEventSource.close(); runnerEventSource = null; }
+
+    clearTerminal();
+    openTerminal();
+    setRunState('running');
+    document.getElementById('term-title').textContent = activeProject.github;
+
+    const entrypoint = document.getElementById('detail-entrypoint').value.trim();
+    const args       = document.getElementById('detail-args').value.trim();
+
+    // Build URL
+    const url = new URL(`${RUNNER_URL}/run`);
+    url.searchParams.set('repo', activeProject.github);
+    if (entrypoint) url.searchParams.set('entrypoint', entrypoint);
+    if (args)       url.searchParams.set('args', args);
+
+    termLog(`Connecting to runner…`, 'term-line-status');
+
+    try {
+        const es = new EventSource(url.toString());
+        runnerEventSource = es;
+
+        es.onmessage = (evt) => {
+            let data;
+            try { data = JSON.parse(evt.data); } catch { return; }
+
+            switch(data.type) {
+                case 'status': termLog(data.line, 'term-line-status');  break;
+                case 'stdout': termLog(data.line, 'term-line-stdout');  break;
+                case 'stderr': termLog(data.line, 'term-line-stderr');  break;
+                case 'error':  termLog(data.line, 'term-line-error');   break;
+                case 'exit':
+                    if (data.code === 0) {
+                        termLog(`Process exited with code 0 ✓`, 'term-line-exit-ok');
+                        setRunState('success');
+                    } else {
+                        termLog(`Process exited with code ${data.code}`, 'term-line-exit-fail');
+                        setRunState('failed');
+                    }
+                    es.close(); runnerEventSource = null;
+                    // re-enable after 3s
+                    setTimeout(resetRunBtn, 3000);
+                    break;
+            }
+        };
+
+        es.onerror = () => {
+            termLog('Connection lost or RUNNER_URL not configured. Check the info box below.', 'term-line-error');
+            setRunState('failed');
+            es.close(); runnerEventSource = null;
+            setTimeout(resetRunBtn, 3000);
+        };
+
+    } catch(err) {
+        termLog('Failed to start stream: ' + err.message, 'term-line-error');
+        setRunState('failed');
+        setTimeout(resetRunBtn, 3000);
+    }
+}
+
+/* ══ 3-D parallax on fn tiles ════════════════════════════════ */
+document.querySelectorAll('.interactive-tile').forEach(tile => {
+    tile.addEventListener('mousemove', e => {
+        const r = tile.getBoundingClientRect();
+        tile.style.setProperty('--mouse-x', ((e.clientX-r.left)/r.width*100)+'%');
+        tile.style.setProperty('--mouse-y', ((e.clientY-r.top)/r.height*100)+'%');
+        const mx=(e.clientX-r.left-r.width/2)/15, my=(e.clientY-r.top-r.height/2)/15;
+        tile.style.transform=`perspective(1000px) rotateX(${-my}deg) rotateY(${mx}deg) scale3d(1.02,1.02,1.02)`;
+    });
+    tile.addEventListener('mouseleave', ()=>{ tile.style.transform='perspective(1000px) rotateX(0) rotateY(0) scale3d(1,1,1)'; });
+});
+
+function scrollTop() { window.scrollTo({top:0,behavior:'smooth'}); }
+</script>
+</body>
+</html>
